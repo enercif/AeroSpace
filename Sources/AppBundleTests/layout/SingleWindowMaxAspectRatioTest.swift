@@ -11,6 +11,7 @@ struct SingleWindowMaxAspectRatioTest {
 
     init() {
         setUpWorkspacesForTests()
+        config.accordionPadding = 0
         config.singleWindowMaxAspectRatio = AspectRatio(width: 1, height: 1)
         root = Workspace.get(byName: name).rootTilingContainer
     }
@@ -52,5 +53,19 @@ struct SingleWindowMaxAspectRatioTest {
         let window2 = TestWindow.new(id: 2, parent: root)
         assertEquals(try await layoutAndGetRect(window1).width, 960)
         assertEquals(try await layoutAndGetRect(window2).width, 960)
+    }
+
+    @Test func testAccordion() async throws {
+        root.layout = .accordion // horizontal
+        let window = TestWindow.new(id: 1, parent: root)
+        TestWindow.new(id: 2, parent: root)
+        for orientation in [ApplyAspectOrientation.all, .horizontal] {
+            config.applyAspectToAccordion = orientation
+            try await assertCapped(window)
+        }
+        for orientation in [ApplyAspectOrientation.none, .vertical] {
+            config.applyAspectToAccordion = orientation
+            try await assertNotCapped(window)
+        }
     }
 }
