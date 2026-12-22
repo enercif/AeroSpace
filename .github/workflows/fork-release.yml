@@ -1,0 +1,41 @@
+name: fork-release
+
+# Builds a branch and publishes the zip on the Releases page of the fork
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to build
+        required: true
+        default: single-window-aspect
+
+jobs:
+  release:
+    runs-on: macos-26
+    permissions:
+      contents: write # Create the release
+    env:
+      VERSION: 0.0.0-fork.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/heads/${{ inputs.branch }}
+          persist-credentials: false
+      - run: ./.github/gh-actions-runner-xcode-select.sh
+      - run: brew install bash fish
+      - run: HOMEBREW_DISABLE_LOAD_FORMULA=1 brew update # Needed for swiftly :(
+      - run: brew install swiftly
+      - run: swiftly init --skip-install --assume-yes --verbose && swiftly install
+      # "-" means ad-hoc signature. macOS asks for the Accessibility permission again after each update
+      - run: ./build-release.sh --build-version "$VERSION" --codesign-identity -
+      - run: cat ./.release/build-cli.log ./.release/build-app.log
+        if: ${{ always() }}
+      - run: |
+          gh release create "v$VERSION" ".release/AeroSpace-v$VERSION.zip" \
+            --target "$(git rev-parse HEAD)" \
+            --title "$BRANCH $(git rev-parse --short HEAD)" \
+            --notes "Unofficial build of the $BRANCH branch"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ inputs.branch }}
